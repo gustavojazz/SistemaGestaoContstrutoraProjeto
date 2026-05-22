@@ -1,5 +1,6 @@
 "use client"
 
+import { useTransition } from "react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -26,6 +27,8 @@ const roleLabels: Record<string, string> = {
 }
 
 export function Header({ userName, userRole }: HeaderProps) {
+  const [, startTransition] = useTransition()
+
   const initials = userName
     .split(" ")
     .map((n) => n[0])
@@ -57,13 +60,12 @@ export function Header({ userName, userRole }: HeaderProps) {
             </a>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <form action={logout}>
-              <button type="submit" className="flex w-full items-center text-destructive">
-                <LogOut className="mr-2 h-4 w-4" />
-                Sair
-              </button>
-            </form>
+          <DropdownMenuItem
+            className="text-destructive cursor-pointer"
+            onClick={() => startTransition(() => logout())}
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            Sair
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
