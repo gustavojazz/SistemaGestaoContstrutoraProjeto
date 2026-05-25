@@ -1,17 +1,22 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { z } from "zod"
+import { dbErrorMessage } from "@/lib/utils"
 import type { ActionResult } from "@/types/app"
+
+const emptyToUndefined = <T>(schema: z.ZodType<T>) =>
+  z.preprocess((v) => (v === "" ? undefined : v), schema)
 
 const employeeSchema = z.object({
   name: z.string().min(1, "Nome é obrigatório"),
-  document: z.string().optional(),
-  role: z.string().optional(),
+  document: emptyToUndefined(z.string().optional()),
+  role: emptyToUndefined(z.string().optional()),
   employment_type: z.enum(["clt", "autonomous", "contractor"]).optional(),
-  daily_rate: z.coerce.number().min(0).optional(),
-  hourly_rate: z.coerce.number().min(0).optional(),
+  daily_rate: emptyToUndefined(z.coerce.number().min(0).optional()),
+  hourly_rate: emptyToUndefined(z.coerce.number().min(0).optional()),
 })
 
 const timeEntrySchema = z.object({
@@ -31,6 +36,15 @@ async function getProfile() {
   return data ? { supabase, profile: data, userId: user.id } : null
 }
 
+export async function createEmployeeWithState(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const result = await createEmployee(formData)
+  if (result.success) redirect("/employees")
+  return result
+}
+
 export async function createEmployee(formData: FormData): Promise<ActionResult> {
   const parsed = employeeSchema.safeParse(Object.fromEntries(formData))
   if (!parsed.success) return { error: parsed.error.flatten().fieldErrors as Record<string, string[]> }
@@ -43,7 +57,7 @@ export async function createEmployee(formData: FormData): Promise<ActionResult> 
     tenant_id: ctx.profile.tenant_id,
   })
 
-  if (error) return { error: error.message }
+  if (error) return { error: dbErrorMessage(error.message) }
   revalidatePath("/employees")
   return { success: true }
 }
@@ -61,7 +75,7 @@ export async function updateEmployee(id: string, formData: FormData): Promise<Ac
     .eq("id", id)
     .eq("tenant_id", ctx.profile.tenant_id)
 
-  if (error) return { error: error.message }
+  if (error) return { error: dbErrorMessage(error.message) }
   revalidatePath("/employees")
   return { success: true }
 }
@@ -78,6 +92,7 @@ export async function createTimeEntry(formData: FormData): Promise<ActionResult>
     .from("employees")
     .select("daily_rate, hourly_rate")
     .eq("id", parsed.data.employee_id)
+    .eq("tenant_id", ctx.profile.tenant_id)
     .single()
 
   let cost: number | null = null
@@ -97,7 +112,7 @@ export async function createTimeEntry(formData: FormData): Promise<ActionResult>
     created_by: ctx.userId,
   })
 
-  if (error) return { error: error.message }
+  if (error) return { error: dbErrorMessage(error.message) }
   revalidatePath(`/projects/${parsed.data.project_id}/team`)
   return { success: true }
 }
@@ -112,7 +127,7 @@ export async function deleteTimeEntry(id: string, projectId: string): Promise<Ac
     .eq("id", id)
     .eq("tenant_id", ctx.profile.tenant_id)
 
-  if (error) return { error: error.message }
+  if (error) return { error: dbErrorMessage(error.message) }
   revalidatePath(`/projects/${projectId}/team`)
   return { success: true }
 }

@@ -4,6 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { formatCurrency, formatDate } from "@/lib/utils"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { NewEntryDialog } from "@/components/projects/NewEntryDialog"
+import { NewReceivableDialog } from "@/components/projects/NewReceivableDialog"
+import { EntryStatusButton, ReceivableStatusButton } from "@/components/projects/EntryStatusButton"
 
 interface Props { params: Promise<{ id: string }> }
 
@@ -29,10 +32,10 @@ export default async function FinancialPage({ params }: Props) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/login")
 
-  const { data: profile } = await supabase.from("profiles").select("tenant_id").eq("id", user.id).single()
+  const { data: profile } = await supabase.from("profiles").select("tenant_id, role").eq("id", user.id).single()
   if (!profile) redirect("/login")
 
-  const [entriesResult, receivablesResult] = await Promise.all([
+  const [entriesResult, receivablesResult, suppliersResult] = await Promise.all([
     supabase
       .from("financial_entries")
       .select("*, suppliers(name)")
@@ -45,15 +48,23 @@ export default async function FinancialPage({ params }: Props) {
       .eq("project_id", id)
       .eq("tenant_id", profile.tenant_id)
       .order("due_date"),
+    supabase
+      .from("suppliers")
+      .select("id, name")
+      .eq("tenant_id", profile.tenant_id)
+      .order("name"),
   ])
 
   const entries = entriesResult.data ?? []
   const receivables = receivablesResult.data ?? []
+  const suppliers = suppliersResult.data ?? []
 
   const expenses = entries.filter((e) => e.type === "expense")
   const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0)
   const totalReceived = receivables.filter((r) => r.status === "received").reduce((s, r) => s + r.amount, 0)
   const totalReceivable = receivables.filter((r) => r.status !== "cancelled").reduce((s, r) => s + r.amount, 0)
+
+  const canEdit = ["admin", "engineer"].includes(profile.role)
 
   return (
     <div className="space-y-4">
@@ -67,16 +78,24 @@ export default async function FinancialPage({ params }: Props) {
           <CardContent><p className="text-xl font-bold text-green-600">{formatCurrency(totalReceived)}</p></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Total a Receber</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">A Receber</CardTitle></CardHeader>
           <CardContent><p className="text-xl font-bold">{formatCurrency(totalReceivable - totalReceived)}</p></CardContent>
         </Card>
       </div>
 
       <Tabs defaultValue="expenses">
-        <TabsList>
-          <TabsTrigger value="expenses">Despesas ({expenses.length})</TabsTrigger>
-          <TabsTrigger value="receivables">Parcelas ({receivables.length})</TabsTrigger>
-        </TabsList>
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <TabsList>
+            <TabsTrigger value="expenses">Despesas ({expenses.length})</TabsTrigger>
+            <TabsTrigger value="receivables">Parcelas ({receivables.length})</TabsTrigger>
+          </TabsList>
+          {canEdit && (
+            <div className="flex gap-2">
+              <NewEntryDialog projectId={id} suppliers={suppliers} />
+              <NewReceivableDialog projectId={id} />
+            </div>
+          )}
+        </div>
 
         <TabsContent value="expenses" className="space-y-2 mt-4">
           {expenses.length === 0 ? (
@@ -104,7 +123,12 @@ export default async function FinancialPage({ params }: Props) {
                       <td className="px-4 py-3">{e.category}</td>
                       <td className="px-4 py-3 text-right font-medium">{formatCurrency(e.amount)}</td>
                       <td className="px-4 py-3">
-                        <Badge variant={statusVariant[e.status]}>{statusLabels[e.status]}</Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge variant={statusVariant[e.status]}>{statusLabels[e.status]}</Badge>
+                          {canEdit && (
+                            <EntryStatusButton entryId={e.id} projectId={id} currentStatus={e.status} />
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -135,7 +159,12 @@ export default async function FinancialPage({ params }: Props) {
                       <td className="px-4 py-3">{r.description}</td>
                       <td className="px-4 py-3 text-right font-medium">{formatCurrency(r.amount)}</td>
                       <td className="px-4 py-3">
-                        <Badge variant={statusVariant[r.status]}>{statusLabels[r.status]}</Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge variant={statusVariant[r.status]}>{statusLabels[r.status]}</Badge>
+                          {canEdit && (
+                            <ReceivableStatusButton receivableId={r.id} projectId={id} currentStatus={r.status} />
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

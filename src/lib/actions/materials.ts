@@ -1,8 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { z } from "zod"
+import { dbErrorMessage } from "@/lib/utils"
 import type { ActionResult } from "@/types/app"
 
 const materialSchema = z.object({
@@ -45,6 +47,15 @@ async function getProfile() {
   return data ? { supabase, profile: data, userId: user.id } : null
 }
 
+export async function createMaterialWithState(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const result = await createMaterial(formData)
+  if (result.success) redirect("/materials")
+  return result
+}
+
 export async function createMaterial(formData: FormData): Promise<ActionResult> {
   const parsed = materialSchema.safeParse(Object.fromEntries(formData))
   if (!parsed.success) return { error: parsed.error.flatten().fieldErrors as Record<string, string[]> }
@@ -57,7 +68,7 @@ export async function createMaterial(formData: FormData): Promise<ActionResult> 
     tenant_id: ctx.profile.tenant_id,
   })
 
-  if (error) return { error: error.message }
+  if (error) return { error: dbErrorMessage(error.message) }
   revalidatePath("/materials")
   return { success: true }
 }
@@ -99,14 +110,20 @@ export async function createPurchase(
     validItems.map((item) => ({ ...item, purchase_id: purchase.id }))
   )
 
-  if (itemsError) return { error: itemsError.message }
+  if (itemsError) {
+    // Bug #2 fix: rollback do cabeçalho de compra para evitar linha órfã
+    await ctx.supabase.from("material_purchases").delete().eq("id", purchase.id)
+    return { error: itemsError.message }
+  }
 
   // 3. Auto-post no financeiro
+  // Bug #7 fix: filtrar supplier por tenant_id (defesa em profundidade além do RLS)
   const { data: supplier } = parsedPurchase.data.supplier_id
-    ? await ctx.supabase.from("suppliers").select("name").eq("id", parsedPurchase.data.supplier_id).single()
+    ? await ctx.supabase.from("suppliers").select("name").eq("id", parsedPurchase.data.supplier_id).eq("tenant_id", ctx.profile.tenant_id).single()
     : { data: null }
 
-  await ctx.supabase.from("financial_entries").insert({
+  // Bug #1 fix: verificar erro do insert no financeiro
+  const { error: financialError } = await ctx.supabase.from("financial_entries").insert({
     project_id: parsedPurchase.data.project_id,
     tenant_id: ctx.profile.tenant_id,
     type: "expense",
@@ -120,6 +137,13 @@ export async function createPurchase(
     source_ref: purchase.id,
     created_by: ctx.userId,
   })
+
+  if (financialError) {
+    // Rollback completo: remove itens e cabeçalho já inseridos
+    await ctx.supabase.from("material_purchase_items").delete().eq("purchase_id", purchase.id)
+    await ctx.supabase.from("material_purchases").delete().eq("id", purchase.id)
+    return { error: `Erro ao lançar despesa financeira: ${financialError.message}` }
+  }
 
   revalidatePath(`/projects/${parsedPurchase.data.project_id}/materials`)
   return { success: true }
@@ -139,7 +163,7 @@ export async function createUsage(formData: FormData): Promise<ActionResult> {
     created_by: ctx.userId,
   })
 
-  if (error) return { error: error.message }
+  if (error) return { error: dbErrorMessage(error.message) }
   revalidatePath(`/projects/${parsed.data.project_id}/materials`)
   return { success: true }
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { z } from "zod"
+import { dbErrorMessage } from "@/lib/utils"
 import type { ActionResult } from "@/types/app"
 
 const clientSchema = z.object({
@@ -35,7 +36,7 @@ export async function createClientAction(formData: FormData): Promise<ActionResu
     tenant_id: ctx.profile.tenant_id,
   })
 
-  if (error) return { error: error.message }
+  if (error) return { error: dbErrorMessage(error.message) }
   revalidatePath("/clients")
   return { success: true }
 }
@@ -54,7 +55,7 @@ export async function updateClientAction(id: string, formData: FormData): Promis
     .eq("id", id)
     .eq("tenant_id", ctx.profile.tenant_id)
 
-  if (error) return { error: error.message }
+  if (error) return { error: dbErrorMessage(error.message) }
   revalidatePath("/clients")
   revalidatePath(`/clients/${id}`)
   return { success: true }

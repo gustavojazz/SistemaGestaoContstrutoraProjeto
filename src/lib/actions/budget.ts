@@ -14,6 +14,7 @@ const phaseSchema = z.object({
 
 const itemSchema = z.object({
   phase_id: z.string().uuid(),
+  project_id: z.string().uuid().optional(),
   description: z.string().min(1, "Descrição é obrigatória"),
   unit: z.string().min(1, "Unidade é obrigatória"),
   quantity: z.coerce.number().min(0),
@@ -88,12 +89,15 @@ export async function createItem(formData: FormData): Promise<ActionResult> {
   const ctx = await getProfile()
   if (!ctx || !["admin", "engineer"].includes(ctx.profile.role)) return { error: "Sem permissão" }
 
+  const { project_id, ...insertData } = parsed.data
+
   const { error } = await ctx.supabase.from("budget_items").insert({
-    ...parsed.data,
+    ...insertData,
     tenant_id: ctx.profile.tenant_id,
   })
 
   if (error) return { error: error.message }
+  if (project_id) revalidatePath(`/projects/${project_id}/budget`)
   return { success: true }
 }
 

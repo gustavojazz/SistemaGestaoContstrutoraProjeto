@@ -2,13 +2,16 @@ import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Plus } from "lucide-react"
+import Link from "next/link"
 
 export default async function MaterialsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/login")
 
-  const { data: profile } = await supabase.from("profiles").select("tenant_id").eq("id", user.id).single()
+  const { data: profile } = await supabase.from("profiles").select("tenant_id, role").eq("id", user.id).single()
   if (!profile) redirect("/login")
 
   const { data: materials } = await supabase
@@ -19,7 +22,14 @@ export default async function MaterialsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Catálogo de Materiais</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Catálogo de Materiais</h1>
+        {["admin", "engineer"].includes(profile.role) && (
+          <Button asChild>
+            <Link href="/materials/new"><Plus className="h-4 w-4 mr-2" /> Novo Material</Link>
+          </Button>
+        )}
+      </div>
       <div className="rounded-md border overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-muted/50">

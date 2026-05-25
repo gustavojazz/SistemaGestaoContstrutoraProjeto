@@ -1,8 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { projectSchema } from "@/lib/validations/project"
+import { dbErrorMessage } from "@/lib/utils"
 import type { ActionResult } from "@/types/app"
 
 async function getProfileOrFail() {
@@ -17,6 +19,15 @@ async function getProfileOrFail() {
   return { error: null, supabase, profile, userId: user.id }
 }
 
+export async function createProjectWithState(
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const result = await createProject(formData)
+  if (result.success && result.data) redirect(`/projects/${result.data.id}`)
+  return result
+}
+
 export async function createProject(formData: FormData): Promise<ActionResult<{ id: string }>> {
   const parsed = projectSchema.safeParse(Object.fromEntries(formData))
   if (!parsed.success) return { error: parsed.error.flatten().fieldErrors as Record<string, string[]> }
@@ -28,15 +39,22 @@ export async function createProject(formData: FormData): Promise<ActionResult<{ 
   const { data, error: dbError } = await supabase
     .from("projects")
     .insert({
-      ...parsed.data,
+      name: parsed.data.name,
+      address: parsed.data.address || null,
+      type: parsed.data.type ?? null,
       client_id: parsed.data.client_id || null,
+      start_date: parsed.data.start_date ?? null,
+      end_date_planned: parsed.data.end_date_planned ?? null,
+      total_budget: parsed.data.total_budget ?? null,
+      contract_value: parsed.data.contract_value ?? null,
+      description: parsed.data.description || null,
       tenant_id: profile.tenant_id,
       created_by: userId,
     })
     .select("id")
     .single()
 
-  if (dbError) return { error: dbError.message }
+  if (dbError) return { error: dbErrorMessage(dbError.message) }
 
   revalidatePath("/projects")
   return { success: true, data: { id: data.id } }
@@ -52,11 +70,21 @@ export async function updateProject(id: string, formData: FormData): Promise<Act
 
   const { error: dbError } = await supabase
     .from("projects")
-    .update({ ...parsed.data, client_id: parsed.data.client_id || null })
+    .update({
+      name: parsed.data.name,
+      address: parsed.data.address || null,
+      type: parsed.data.type ?? null,
+      client_id: parsed.data.client_id || null,
+      start_date: parsed.data.start_date ?? null,
+      end_date_planned: parsed.data.end_date_planned ?? null,
+      total_budget: parsed.data.total_budget ?? null,
+      contract_value: parsed.data.contract_value ?? null,
+      description: parsed.data.description || null,
+    })
     .eq("id", id)
     .eq("tenant_id", profile.tenant_id)
 
-  if (dbError) return { error: dbError.message }
+  if (dbError) return { error: dbErrorMessage(dbError.message) }
 
   revalidatePath(`/projects/${id}`)
   revalidatePath("/projects")
@@ -77,7 +105,7 @@ export async function updateProjectStatus(
     .eq("id", id)
     .eq("tenant_id", profile.tenant_id)
 
-  if (dbError) return { error: dbError.message }
+  if (dbError) return { error: dbErrorMessage(dbError.message) }
 
   revalidatePath(`/projects/${id}`)
   revalidatePath("/projects")

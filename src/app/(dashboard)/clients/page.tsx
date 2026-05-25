@@ -35,21 +35,23 @@ export default async function ClientsPage() {
       ) : (
         <div className="grid gap-3">
           {clients?.map((client) => (
-            <Card key={client.id} className="hover:shadow-sm transition-shadow">
-              <CardContent className="py-4 flex items-center gap-4">
-                <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                  <User className="h-5 w-5 text-muted-foreground" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium">{client.name}</p>
-                  <div className="flex gap-4 text-sm text-muted-foreground flex-wrap">
-                    {client.email && <span>{client.email}</span>}
-                    {client.phone && <span>{client.phone}</span>}
-                    {client.document && <span>{client.document}</span>}
+            <Link key={client.id} href={`/clients/${client.id}`}>
+              <Card className="hover:shadow-sm transition-shadow hover:border-foreground/20 cursor-pointer">
+                <CardContent className="py-4 flex items-center gap-4">
+                  <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                    <User className="h-5 w-5 text-muted-foreground" />
                   </div>
-                </div>
-              </CardContent>
-            </Card>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium">{client.name}</p>
+                    <div className="flex gap-4 text-sm text-muted-foreground flex-wrap">
+                      {client.email && <span>{client.email}</span>}
+                      {client.phone && <span>{client.phone}</span>}
+                      {client.document && <span>{client.document}</span>}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
           ))}
         </div>
       )}
