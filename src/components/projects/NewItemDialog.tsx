@@ -3,7 +3,7 @@
 import { useState, useTransition, useRef } from "react"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createItem } from "@/lib/actions/budget"
@@ -51,6 +51,7 @@ export function NewItemDialog({ phaseId, projectId }: Props) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Novo Item de Orçamento</DialogTitle>
+          <DialogDescription>Informe descrição, unidade, quantidade e custo unitário.</DialogDescription>
         </DialogHeader>
         <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <input type="hidden" name="phase_id" value={phaseId} />

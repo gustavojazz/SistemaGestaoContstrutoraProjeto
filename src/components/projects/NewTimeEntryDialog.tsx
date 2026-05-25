@@ -3,7 +3,7 @@
 import { useState, useTransition, useRef } from "react"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -66,6 +66,7 @@ export function NewTimeEntryDialog({ projectId, employees }: Props) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Registrar Apontamento de Mão de Obra</DialogTitle>
+          <DialogDescription>Registre horas ou diária trabalhada por um funcionário.</DialogDescription>
         </DialogHeader>
         <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
           <input type="hidden" name="project_id" value={projectId} />
